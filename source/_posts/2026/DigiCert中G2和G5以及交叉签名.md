@@ -119,7 +119,7 @@ openssl s_client -connect your.domain:443 -servername your.domain -showcerts </d
 
 你可以在[DigiCert Trusted Root Authority Certificates](https://knowledge.digicert.com/general-information/digicert-trusted-root-authority-certificates#cross-signed)找到对应的CRT文件。
 
-也可以直接下载[G5 中间 CA](/assets/2026-DigiCert/RapidSSLG5TLSRSA4096SHA3842022CA1.crt.pem)和[交叉签名根](/assets/2026-DigiCert/DigiCertTLSRSA4096RootG5_under_DigiCertGlobalRootG2_2026.crt.pem)
+也可以直接下载[G5 中间 CA](/assets/2026-DigiCert/RapidSSLG5TLSRSA4096SHA3842022CA1.pem)和[交叉签名根](/assets/2026-DigiCert/DigiCertTLSRSA4096RootG5_under_DigiCertGlobalRootG2_2026.pem)
 
 ### 4.2 拼链（顺序不能错）
 
