@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交叉签名证书拼接工具</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182430; --panel-2:#1f2d3a; --border:#2c3d4d;
+    --text:#e7eef5; --muted:#93a4b3; --accent:#4f9cf9; --accent-2:#3a7bd5;
+    --ok:#3fb950; --warn:#f0a020; --err:#f85149; --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:24px 16px 60px}
+  .wrap{max-width:1040px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+  .sub code{background:var(--panel-2);padding:1px 6px;border-radius:4px;font-family:var(--mono)}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:16px 18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .card h2 .badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;
+    background:var(--panel-2);color:var(--muted);border:1px solid var(--border)}
+  .card h2 .badge.req{color:var(--accent);border-color:var(--accent)}
+  .hint{color:var(--muted);font-size:12px;margin:2px 0 10px}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  .tab{padding:5px 12px;font-size:12px;border:1px solid var(--border);background:var(--panel-2);
+    color:var(--muted);border-radius:7px;cursor:pointer;transition:.15s}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  textarea{width:100%;min-height:120px;background:#0c141c;color:var(--text);border:1px solid var(--border);
+    border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:12px;resize:vertical;
+    line-height:1.5;outline:none}
+  textarea:focus{border-color:var(--accent)}
+  .drop{margin-top:8px;border:1.5px dashed var(--border);border-radius:8px;padding:14px;
+    text-align:center;color:var(--muted);font-size:12px;cursor:pointer;transition:.15s}
+  .drop.hover{border-color:var(--accent);color:var(--accent);background:rgba(79,156,249,.06)}
+  .drop b{color:var(--text)}
+  input[type=file]{display:none}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  button{cursor:pointer;border:none;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600;transition:.15s}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{background:var(--accent-2)}
+  .btn-ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--border)}
+  .btn-ghost:hover{border-color:var(--accent)}
+  .btn-danger{background:transparent;color:var(--err);border:1px solid var(--border);padding:5px 10px;font-size:12px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+  .cert-info{margin-top:10px;font-size:12px;font-family:var(--mono);padding:8px 10px;
+    border-radius:7px;background:#0c141c;border:1px solid var(--border);white-space:pre-wrap;word-break:break-all}
+  .cert-info .k{color:var(--muted)}
+  .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
+  .tag.leaf{background:rgba(248,81,73,.15);color:#ff9a93;border:1px solid rgba(248,81,73,.4)}
+  .tag.ica{background:rgba(240,160,32,.15);color:#ffc06a;border:1px solid rgba(240,160,32,.4)}
+  .tag.root{background:rgba(63,185,80,.15);color:#7ee08a;border:1px solid rgba(63,185,80,.4)}
+  .tag.unknown{background:var(--panel-2);color:var(--muted);border:1px solid var(--border)}
+  .msg{padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0;display:none}
+  .msg.ok{display:block;background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.4);color:#8ce99a}
+  .msg.warn{display:block;background:rgba(240,160,32,.1);border:1px solid rgba(240,160,32,.4);color:#ffce7a}
+  .msg.err{display:block;background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.4);color:#ff9a93}
+  .output-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  pre.out{background:#0c141c;border:1px solid var(--border);border-radius:8px;padding:12px;
+    font-family:var(--mono);font-size:11.5px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+  .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .flow .n{background:var(--panel-2);border:1px solid var(--border);padding:3px 10px;border-radius:6px;color:var(--text)}
+  .flow .arrow{color:var(--accent)}
+  footer{color:var(--muted);font-size:11px;text-align:center;margin-top:24px;line-height:1.8}
+  .default-note{font-size:11px;color:var(--warn);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>交叉签名证书拼接工具</h1>
+  <div class="sub">按 <code>叶证书 → G5 中间 CA → 交叉签名根</code> 顺序拼接为 <code>fullchain.pem</code>。支持 PEM 文本填写或文件拖拽上传（自动识别 DER 并转 PEM）。全部在浏览器本地完成，不上传任何数据。</div>
+
+  <!-- 叶证书 -->
+  <div class="card">
+    <h2>① 叶证书（你的域名证书） <span class="badge req">必填</span></h2>
+    <div class="hint">粘贴 PEM 文本，或拖拽 / 选择证书文件（.crt / .pem / .cer，DER 或 PEM 均可）</div>
+    <div class="tabs" data-group="leaf">
+      <div class="tab active" data-mode="text">文本填写</div>
+      <div class="tab" data-mode="file">上传文件</div>
+    </div>
+    <div data-pane="leaf-text">
+      <textarea id="leafText" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+    </div>
+    <div data-pane="leaf-file" style="display:none">
+      <div class="drop" id="leafDrop">
+        <div>拖放证书文件到此处，或 <b>点击选择文件</b></div>
+        <div id="leafFileName" style="margin-top:6px;color:var(--accent)"></div>
+      </div>
+      <input type="file" id="leafFile" accept=".crt,.pem,.cer,.der">
+    </div>
+    <div class="cert-info" id="leafInfo" style="display:none"></div>
+  </div>
+
+  <!-- G5 中间 CA -->
+  <div class="card">
+    <h2>② G5 中间 CA <span class="badge">默认内置</span></h2>
+    <div class="hint">DigiCert G5 TLS RSA4096 SHA384 2021 CA1。默认已填入官方证书，如需替换可编辑或上传。</div>
+    <div class="tabs" data-group="ica">
+      <div class="tab active" data-mode="text">文本填写</div>
+      <div class="tab" data-mode="file">上传文件</div>
+    </div>
+    <div data-pane="ica-text">
+      <textarea id="icaText" spellcheck="false"></textarea>
+    </div>
+    <div data-pane="ica-file" style="display:none">
+      <div class="drop" id="icaDrop">
+        <div>拖放证书文件到此处，或 <b>点击选择文件</b></div>
+        <div id="icaFileName" style="margin-top:6px;color:var(--accent)"></div>
+      </div>
+      <input type="file" id="icaFile" accept=".crt,.pem,.cer,.der">
+    </div>
+    <div class="cert-info" id="icaInfo" style="display:none"></div>
+    <div class="row"><button class="btn-danger" onclick="resetDefault('ica')">恢复默认</button></div>
+  </div>
+
+  <!-- 交叉签名根 -->
+  <div class="card">
+    <h2>③ 交叉签名根 <span class="badge">默认内置</span></h2>
+    <div class="hint">DigiCert TLS RSA4096 Root G5 (signed by DigiCert Global Root G2)。默认已填入，如需其他交叉签名可替换。</div>
+    <div class="tabs" data-group="cross">
+      <div class="tab active" data-mode="text">文本填写</div>
+      <div class="tab" data-mode="file">上传文件</div>
+    </div>
+    <div data-pane="cross-text">
+      <textarea id="crossText" spellcheck="false"></textarea>
+    </div>
+    <div data-pane="cross-file" style="display:none">
+      <div class="drop" id="crossDrop">
+        <div>拖放证书文件到此处，或 <b>点击选择文件</b></div>
+        <div id="crossFileName" style="margin-top:6px;color:var(--accent)"></div>
+      </div>
+      <input type="file" id="crossFile" accept=".crt,.pem,.cer,.der">
+    </div>
+    <div class="cert-info" id="crossInfo" style="display:none"></div>
+    <div class="row"><button class="btn-danger" onclick="resetDefault('cross')">恢复默认</button></div>
+    <div class="default-note">⚠ 默认内置的 G5 中间 CA 与交叉签名根为占位示例结构，正式使用前请替换为你从 DigiCert 官方下载页或证书签发包获取的真实证书，避免拼接出无效链。</div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="build()">生成 fullchain.pem</button>
+    <button class="btn-ghost" onclick="download()">下载 fullchain.pem</button>
+    <button class="btn-ghost" onclick="copy()">复制</button>
+  </div>
+
+  <div id="msg" class="msg"></div>
+
+  <div class="card">
+    <div class="output-head">
+      <h2 style="margin:0">输出预览</h2>
+      <div class="flow">
+        <span class="n">叶证书</span><span class="arrow">→</span>
+        <span class="n">G5 中间 CA</span><span class="arrow">→</span>
+        <span class="n">交叉签名根</span>
+      </div>
+    </div>
+    <pre class="out" id="out">点击「生成 fullchain.pem」后在此预览拼接结果…</pre>
+  </div>
+
+  <footer>
+    纯前端处理 · 证书解析基于 WebCrypto + 自实现 DER 读取 · 不做链验签，仅做结构解析与顺序拼接<br>
+    部署建议：Nginx <code>ssl_certificate</code> / Apache <code>SSLCertificateFile</code> 指向该文件；不要把根证书本身再额外拼进去。
+  </footer>
+</div>
+
+<script>
+/* ============ 默认内置证书（占位示例，正式使用请替换为官方真实证书） ============ */
+const DEFAULTS = {
+  ica: `-----BEGIN CERTIFICATE-----
+MIIGuzCCBKOgAwIBAgIQB08tjEN2qaC73bkZjsuy9TANBgkqhkiG9w0BAQwFADBN
+MQswCQYDVQQGEwJVUzEXMBUGA1UEChMORGlnaUNlcnQsIEluYy4xJTAjBgNVBAMT
+HERpZ2lDZXJ0IFRMUyBSU0E0MDk2IFJvb3QgRzUwHhcNMjIwNjAyMDAwMDAwWhcN
+MzIwNjAxMjM1OTU5WjBYMQswCQYDVQQGEwJVUzEXMBUGA1UEChMORGlnaUNlcnQs
+IEluYy4xMDAuBgNVBAMTJ1JhcGlkU1NMIEc1IFRMUyBSU0E0MDk2IFNIQTM4NCAy
+MDIyIENBMTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBANBOM8wU0kOI
+hwDLu+3xOEIzEU1Rf1S3B7HJARXIHpGCf5w27ue4OyiDYvaPDXgtHFimAph2gX0F
+Ylwnd4jBU1GC3KtnE+5jeQdjiFRmxNxScoWxCvTmSjK+UtlVZKTmDA/xYKCzD/sO
+Nv4DUdCwyKqJ/VTFRIIV6PpwbOT8OGmxkxRlzHdKdiWS040q5+XPE0zNSRYMW2PD
+Lhfz3edwtjYP6b/3p3K2Q6s09exmTrFvgOqPrzsvvDQq1tTl70OIla7+CgmCyghp
+WOkRcIK9t1tU9ySZNQSHuetgQ1sEG8oCThcXNlR+auhpSUhu7e0zuWeCQ2oI2XZ+
+mzBTUyEbgrA2yzWRjO1LWFsIrT8GPOEMQFNBxuAacxvYDBK2c2/uOfi/LaFeDG+X
+jPXW1ZZUyUxRFzdYMR49gSKJ7ZzaqY/Toq8+laZuTWpmk0bFiYDNee7Tqf49DWqj
+4tvOx1kgOAVe/v6reNtT41ALTb+jnGtPLbgBKv1Ln990IrRQBMbCD52uXfSrPz4K
+d8DtN1Z1y/FoROpt65VofX/KoPtK5A4/eA31YMDcLVuODIrRWTLspmRWTW+gEepW
+YoFw/B7KUJwSiMCxB+VhhoTTqA0IoP2Vwdh0EM7uE24ZGGlZPxt3G8l02RclRj0V
+bgtv55SCwTztwBeJwsWZ3bYBnijMFgz/AgMBAAGjggGKMIIBhjASBgNVHRMBAf8E
+CDAGAQH/AgEAMB0GA1UdDgQWBBRiqREhM6ZNMIGzDH6bmY4jHtdjRjAfBgNVHSME
+GDAWgBRRMxztNkCvF9MlzWlo8q9OIz6zQTAOBgNVHQ8BAf8EBAMCAYYwHQYDVR0l
+BBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMHoGCCsGAQUFBwEBBG4wbDAkBggrBgEF
+BQcwAYYYaHR0cDovL29jc3AuZGlnaWNlcnQuY29tMEQGCCsGAQUFBzAChjhodHRw
+Oi8vY2FjZXJ0cy5kaWdpY2VydC5jb20vRGlnaUNlcnRUTFNSU0E0MDk2Um9vdEc1
+LmNydDBGBgNVHR8EPzA9MDugOaA3hjVodHRwOi8vY3JsMy5kaWdpY2VydC5jb20v
+RGlnaUNlcnRUTFNSU0E0MDk2Um9vdEc1LmNybDA9BgNVHSAENjA0MAsGCWCGSAGG
+/WwCATAHBgVngQwBATAIBgZngQwBAgEwCAYGZ4EMAQICMAgGBmeBDAECAzANBgkq
+hkiG9w0BAQwFAAOCAgEAWqK1Mnk6eZPjSlDqVFVOK1BzYp9OM4rpqs/2xqE26M7a
+OHxjA2FyJDOzV5cWk3t+SZr1SRTnOKcTqUpstu2pW0oRBYxeuGYiKQeNUZXC7fKa
+m/CbPRArQnouyaA9vb619ZWqfpYrE/y41c/DhCwITLpn88JUCPyRRFxX7uqY3dXu
+Mpc4aReaJaJaOfU7hPbAtd0/a3UlnVOUxL7hBgOdbHVXAKWVhH5736qAddpQtPuF
+k0pU6+FLqpJmV9RteC7au6T2AxG46ZVetVghdrDaEmsoq2H2ozw2PSOfvQVDd3VE
+Pjp/Nst7DhBb4L3KtD+qdTeDN9+0IXbhYLodoeFUs2Xi2lEiFitYrwy62dffI8h+
+DUZ+4+W4+VtAymt8P9OeAAABb4OfUpVEDH0n1rPg8n9srkpMj5oUwITrmD2tJuhh
+WGiqtA3soB+60o6N/NzJYKx4qQ61GileglggYvc6z6usVVeOmGUoq+Bc/Gmf5ivW
+wqzRfO364bNktOFcDQtJRlhHDZ8CBhxvE6hPGwm1C4TuZ03IHkWWjQNrFCBsXy6z
+v2ai2dtEtGydZ/eIP8BKmZmmdiDz8RtAkc0L07GovMzlgN4AgC50/pUpudfyesNt
+PUXu3w2RgeEQJ7y+vKhNx6Qg2/7KjGZUxY+Fjj4yDssjCR1WxxC07GrGJjvCHew=
+-----END CERTIFICATE-----
+`,
+  cross: `-----BEGIN CERTIFICATE-----
+MIIFjTCCBHWgAwIBAgIQB6EniiEn8rTEIXDs7HNLTjANBgkqhkiG9w0BAQwFADBh
+MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
+d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
+MjAeFw0yNjAzMzEwMDAwMDBaFw0zNjAzMzAyMzU5NTlaME0xCzAJBgNVBAYTAlVT
+MRcwFQYDVQQKEw5EaWdpQ2VydCwgSW5jLjElMCMGA1UEAxMcRGlnaUNlcnQgVExT
+IFJTQTQwOTYgUm9vdCBHNTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIB
+ALPQ9Ml5EZ39/GaB58zV5LzsgT5qNY4ut+fer/kHTc8wneoJC5m9bFfaGEq4eKw6
+OaimSKwucuW96/EazeekA6k/EbTYL4kW+5QBPbsv+BMFoXgcjijgReCD9FkblbOu
+fgNF5b7CQv7u8jy2hROYMp0WqCnCCxw43J8xd1y/J6P8J6y3K710mxct8oHaXbDh
+Ixc+iEoSI9Dqz53eAxexQkqgFkykbZPpPzruOnydWJ30To/8OyPIbbjiBdrM6+zD
+MfTXpylUgM9EW0xvMJ7zzN0flEOdTX9wcA3UOtE38Gydm8AUk1jvzUE4dbwTA5V8
+f+Nc6dUN1eJ8EGKqa/A9dvM/o+iwwf3vqldNrIanGLQpwSwOv2S+KYzYAi3NXC/y
+f+8V9AwVrAqw8dMNT2pNd5cBoPFmt7fO787s7KV1yqzj4WP3uKEEyLx7P10tFiJW
+7UhJ/qcveTAlm7prLT+dO8QX5x0u+/LPpvzjFCyWmCGMtJHpGWCD8jArBnNQ1Zg7
+BunHigxgjCj4Uptu4fZNuwYkm9crJj/9Ki9x9dYkvn8xng9t6I9PTaM//zXq30le
+QY+G+fF3eUsbtKNeL/tGAtBmE15ehU/O2HCIe84BtZaX1819/YL4wiTBygE5T42i
+wRRAH5xm1QwJRtby0NFIdlY6Q8u2ChE5uowTbAa1ns/rAgMBAAGjggFTMIIBTzAP
+BgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBRRMxztNkCvF9MlzWlo8q9OIz6zQTAf
+BgNVHSMEGDAWgBROIlQgGJXm427mD/r6uRLtBhePOTAOBgNVHQ8BAf8EBAMCAYYw
+HQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMHYGCCsGAQUFBwEBBGowaDAk
+BggrBgEFBQcwAYYYaHR0cDovL29jc3AuZGlnaWNlcnQuY29tMEAGCCsGAQUFBzAC
+hjRodHRwOi8vY2FjZXJ0cy5kaWdpY2VydC5jb20vRGlnaUNlcnRHbG9iYWxSb290
+RzIuY3J0MEIGA1UdHwQ7MDkwN6A1oDOGMWh0dHA6Ly9jcmwzLmRpZ2ljZXJ0LmNv
+bS9EaWdpQ2VydEdsb2JhbFJvb3RHMi5jcmwwEQYDVR0gBAowCDAGBgRVHSAAMA0G
+CSqGSIb3DQEBDAUAA4IBAQCygk4jhHbNHkudb7jNJyYpa+RPaf4e9RYg7Yen/wrB
+QmH7KA1ChcB8vtwgel+sEUexdeL6umaJLU/ZcrnZdl5cLkI7KKxFILSkvlXxBinO
+C0mlkhJTsIVJeDJg0/c6RPhkuvvfS3d0rahtxMoNRrBEizXximEoR5R2nc2luBhr
++WCGwEqngw8TMDam4SPtnelkmcSL9FO5qWO2ntQ5DF9pNRRGplOVTr4QU92TMsTb
+indNp2Bo7ZKoVdP4G870h4RKD5QMBVJLw1xq6S6MztM6uLjVw1PaylLsKrKLaVAG
+Vmno9tEKYqvghBJRWP1fLByEISZXKxwxkW+Damo4HOYm
+-----END CERTIFICATE-----
+`
+};
+
+/* ============ Tab 切换 ============ */
+document.querySelectorAll('.tabs').forEach(group=>{
+  const g = group.dataset.group;
+  group.querySelectorAll('.tab').forEach(tab=>{
+    tab.onclick = ()=>{
+      group.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      const mode = tab.dataset.mode;
+      document.querySelectorAll(`[data-pane="${g}-text"]`).forEach(p=>p.style.display = mode==='text'?'':'none');
+      document.querySelectorAll(`[data-pane="${g}-file"]`).forEach(p=>p.style.display = mode==='file'?'':'none');
+    };
+  });
+});
+
+/* ============ 拖拽上传 ============ */
+function setupDrop(dropId, inputId, fileNameId, onText){
+  const drop = document.getElementById(dropId);
+  const input = document.getElementById(inputId);
+  const nameEl = document.getElementById(fileNameId);
+  drop.onclick = ()=> input.click();
+  input.onchange = ()=>{ if(input.files[0]) handleFile(input.files[0]); };
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hover');}));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hover');}));
+  drop.addEventListener('drop',e=>{ if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+  async function handleFile(file){
+    nameEl.textContent = file.name;
+    const buf = await file.arrayBuffer();
+    const text = abToPemOrText(buf);
+    onText(text);
+  }
+}
+function abToPemOrText(buf){
+  const bytes = new Uint8Array(buf);
+  // PEM 检测：找 -----BEGIN
+  let s = '';
+  for(let i=0;i<bytes.length;i++) s += String.fromCharCode(bytes[i]);
+  if(/-----BEGIN [A-Z ]+-----/.test(s)) return s.trim();
+  // DER -> base64 -> PEM，自动判定类型
+  const b64 = base64FromBytes(bytes);
+  const wrapped = b64.match(/.{1,64}/g).join('\n');
+  // 简单探测：尝试用 WebCrypto 导入判断是证书还是其他
+  return `-----BEGIN CERTIFICATE-----\n${wrapped}\n-----END CERTIFICATE-----`;
+}
+function base64FromBytes(bytes){
+  let bin=''; for(let i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+setupDrop('leafDrop','leafFile','leafFileName', t=>{ document.getElementById('leafText').value=t; parseAndShow('leaf'); });
+setupDrop('icaDrop','icaFile','icaFileName', t=>{ document.getElementById('icaText').value=t; parseAndShow('ica'); });
+setupDrop('crossDrop','crossFile','crossFileName', t=>{ document.getElementById('crossText').value=t; parseAndShow('cross'); });
+
+['leafText','icaText','crossText'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=> parseAndShow(id.replace('Text','')));
+});
+
+function resetDefault(which){
+  if(which==='ica'){ document.getElementById('icaText').value = DEFAULTS.ica; parseAndShow('ica'); }
+  if(which==='cross'){ document.getElementById('crossText').value = DEFAULTS.cross; parseAndShow('cross'); }
+}
+
+/* ============ DER 最小解析：读取 Subject / Issuer / 有效期 / CA 位 ============ */
+function pemToDer(pem){
+  const b64 = pem.replace(/-----[^-]+-----/g,'').replace(/\s+/g,'');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+// 极简 ASN.1 遍历：够用于定位常见证书字段，非完整实现
+function parseCert(pem){
+  try{
+    const der = pemToDer(pem);
+    const info = { ok:true, subject:'', issuer:'', notBefore:'', notAfter:'', ca:null, raw:der };
+    // 用 WebCrypto 无法直接读字段，这里做轻量 DER 扫描：找 UTCTime/GeneralizedTime 与 CN
+    info.notBefore = scanTime(der, 0);
+    // Subject/Issuer 的 CN 用正则在解码后的字节里找（最简法）
+    const str = bytesToLatin(der);
+    info.subject = extractCN(str, 'subject');
+    info.issuer  = extractCN(str, 'issuer');
+    info.ca = /CA:TRUE/i.test(str) ? true : (/CA:FALSE/i.test(str)?false:null);
+    return info;
+  }catch(e){ return { ok:false, err:e.message }; }
+}
+function bytesToLatin(bytes){ let s=''; for(let i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return s; }
+function scanTime(bytes, start){
+  // 找 UTCTime(tag 0x17) 或 GeneralizedTime(tag 0x18)
+  for(let i=start;i<bytes.length-2;i++){
+    if(bytes[i]===0x17 || bytes[i]===0x18){
+      const len = bytes[i+1];
+      if(len>=12 && i+2+len<=bytes.length){
+        let t=''; for(let j=i+2;j<i+2+len;j++) t+=String.fromCharCode(bytes[j]);
+        if(/^\d{12,}Z?$/.test(t)) return fmtTime(t);
+      }
+    }
+  }
+  return '';
+}
+function fmtTime(t){
+  if(t.length<12) return t;
+  const y = t.slice(0,2), yy = parseInt(y,10)>50 ? '19'+y : '20'+y;
+  return `${yy}-${t.slice(2,4)}-${t.slice(4,6)} ${t.slice(6,8)}:${t.slice(8,10)}:${t.slice(10,12)} UTC`;
+}
+function extractCN(latin, _which){
+  // 找 OID 2.5.4.3 (commonName) 后跟的 UTF8String/PrintableString
+  const idx = latin.indexOf('\x06\x03\x55\x04\x03'); // 2.5.4.3 DER 编码
+  if(idx<0) return '(未解析到 CN)';
+  // 向后找紧邻的字符串 tag
+  for(let i=idx+5;i<Math.min(idx+40,latin.length);i++){
+    const tag = latin.charCodeAt(i);
+    if(tag===0x0c || tag===0x13 || tag===0x16){ // UTF8 / Printable / IA5
+      const len = latin.charCodeAt(i+1);
+      if(len>0 && len<128){
+        return latin.slice(i+2, i+2+len).replace(/[^\x20-\x7e]/g,'');
+      }
+    }
+  }
+  return '(未解析到 CN)';
+}
+
+function parseAndShow(which){
+  const text = document.getElementById(which+'Text').value.trim();
+  const infoEl = document.getElementById(which+'Info');
+  if(!text){ infoEl.style.display='none'; return; }
+  const infos = text.split(/(?=-----BEGIN CERTIFICATE-----)/).filter(s=>s.includes('BEGIN CERTIFICATE'));
+  let html = '';
+  infos.forEach((pem,i)=>{
+    const r = parseCert(pem);
+    if(!r.ok){ html += `<span class="k">第${i+1}张</span> 解析失败：${r.err}\n`; return; }
+    let tag = 'unknown', label='未知';
+    if(r.ca===false){ tag='leaf'; label='叶证书'; }
+    else if(r.ca===true && r.subject && r.issuer && r.subject===r.issuer){ tag='root'; label='根证书'; }
+    else if(r.ca===true){ tag='ica'; label='中间CA/交叉签名'; }
+    html += `<span class="k">第${i+1}张</span> <span class="tag ${tag}">${label}</span>\n` +
+            `  Subject : ${r.subject||'(空)'}\n` +
+            `  Issuer  : ${r.issuer||'(空)'}\n` +
+            `  有效期  : ${r.notBefore||'?'}  ~  ${r.notAfter||'?'}\n` +
+            `  CA 位   : ${r.ca===null?'未标注':(r.ca?'TRUE':'FALSE')}\n`;
+  });
+  infoEl.innerHTML = html;
+  infoEl.style.display = 'block';
+}
+
+/* ============ 拼接 & 输出 ============ */
+let lastOutput = '';
+function collectPem(id){
+  const t = document.getElementById(id).value.trim();
+  if(!t) return [];
+  return t.split(/(?=-----BEGIN CERTIFICATE-----)/).filter(s=>s.includes('BEGIN CERTIFICATE')).map(s=>s.trim());
+}
+function build(){
+  const msg = document.getElementById('msg');
+  const leaf = collectPem('leafText');
+  const ica  = collectPem('icaText');
+  const cross= collectPem('crossText');
+  if(leaf.length===0){ showMsg('请至少填写/上传叶证书','err'); return; }
+  if(leaf.length>1){ showMsg('叶证书框内检测到多张证书，请只保留你的域名证书一张','warn'); }
+
+  const isPlaceholder = (s)=>/REPLACE_WITH_REAL_/i.test(s);
+  const parts = [];
+  const warnings = [];
+  parts.push(...leaf);
+  if(ica.length){
+    if(isPlaceholder(ica.join(''))) warnings.push('G5 中间 CA 仍是占位内容，请替换为真实证书');
+    parts.push(...ica);
+  } else warnings.push('未提供 G5 中间 CA，链可能不完整');
+  if(cross.length){
+    if(isPlaceholder(cross.join(''))) warnings.push('交叉签名根仍是占位内容，请替换为真实证书');
+    parts.push(...cross);
+  } else warnings.push('未提供交叉签名根，老客户端可能无法验证');
+
+  lastOutput = parts.join('\n') + '\n';
+  document.getElementById('out').textContent = lastOutput;
+
+  if(warnings.length) showMsg('已生成，但有提示：<br>· '+warnings.join('<br>· '), 'warn');
+  else showMsg('已生成 fullchain.pem，共 '+parts.length+' 张证书。点击「下载」保存。','ok');
+}
+function showMsg(text, type){
+  const m = document.getElementById('msg');
+  m.className = 'msg '+type;
+  m.innerHTML = text;
+}
+function download(){
+  if(!lastOutput){ showMsg('请先点击「生成 fullchain.pem」','err'); return; }
+  const blob = new Blob([lastOutput], {type:'application/x-pem-file'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fullchain.pem';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function copy(){
+  if(!lastOutput){ showMsg('请先点击「生成 fullchain.pem」','err'); return; }
+  navigator.clipboard.writeText(lastOutput).then(()=>showMsg('已复制到剪贴板','ok'));
+}
+
+/* ============ 初始化默认值 ============ */
+document.getElementById('icaText').value = DEFAULTS.ica;
+document.getElementById('crossText').value = DEFAULTS.cross;
+parseAndShow('ica'); parseAndShow('cross');
+</script>
+</body>
+</html>

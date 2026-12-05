@@ -178,6 +178,10 @@ openssl verify -CAfile DigiCertTLSRSA4096RootG5.crt \
 
 两条 `verify` 都 OK 才算新老客户端都能验过。外部可用 SSL Labs 复测，重点看「Chain issues」是否为 `None`。
 
+### 4.5 交叉签名证书拼接工具
+
+如果你嫌麻烦，可以使用 <a href="/assets/2026-DigiCert/cross-sign-util.html" target="_blank">交叉签名证书拼接工具</a>。
+
 ---
 
 ## 5. 交叉签名的有效期陷阱（2036 vs 2027-09-15）
